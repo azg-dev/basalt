@@ -26,6 +26,10 @@ is dequantized and rounded to NVFP4 once.
 
 EXL3 packs are converted locally from ExLlamaV3's EXL3 quants and not published: [model file](../model-file/qwen4-35b-a3b.md#qwen4-35b-a3b-exl3-pack), [precision](../precision/exl3.md).
 
+### Community Unbound pack
+
+[Unbound v1.4](qwen4-unbound-v1.4.md) is an opt-in NVFP4 weight variant with a pinned single-GPU test profile. It does not change the stock pack or server defaults.
+
 ### Community STQ packs
 
 STQ-Trellis (`PAIR1`, `experts.layout` v8) packs quantize each routed expert individually between 1.50 and 4.00 bpw directly from BF16 while keeping the published pack's `dense_i8`, `head_i8`, `hc_fp8`, `IQ4_NL` PLE, DFlash 2, MTP and vision tower. Published on [Hugging Face](https://huggingface.co/florian862-art/Qwen4-35B-A3B-STQ-Basalt) ([precision](../precision/qwen4-35b-a3b.md#stq-packs)):

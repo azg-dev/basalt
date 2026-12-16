@@ -36,7 +36,17 @@ Stop if any check fails. The Basalt route is designed to keep stored tensor type
 - Submit a fixed text-only corpus for short code, prose and JSON, one short prompt from each. Confirm identical rendered prompt tokens, BOS/EOS, stop rules and thinking mode; request greedy (`temperature=0`) and cap at 128 generated tokens. Use stored prompt bytes/token IDs and an identical fixed continuation to compare teacher-forced token positions (where both engines expose scores). Report first differing generated token and greedy agreement separately from teacher-forced top-1/logit differences (KLD only if both provide full distributions). If tokens/logits cannot be exposed, report only matched visible-output and task checks, not token or distribution parity.
 - For performance, separate model load from cold request TTFT, prefill and steady-state decode, with a 4K input first. Re-run at a 64K input only after the baseline passes on both. Fix request parameters, compare actual prompt/output token counts, alternate engine order, record at least three runs per workload per arm and report median/range. Split cold and warm cache results and note any backing/quant differences. A throughput result with mismatched tokenization or major output-length changes is not a clean engine race.
 
+### Starter smoke prompts
+
+Use these prompts as literal UTF-8 user content with no additional system prompt. For 4K and 64K timing, save and hash separate fixed input fixtures and check the actual token counts on both engines before comparing.
+
+| Case | Exact user content | Task check |
+|---|---|---|
+| Code | `Write a Python function middle(xs) that returns the element at index len(xs)//2, or None for an empty list. Output only the function.` | Static review only; do not execute generated code. |
+| Prose | `A shop opened Tuesday, sold five notebooks on Wednesday, and closed Thursday. Summarize this in one sentence.` | Three events and their dates retained. |
+| JSON | `Return only a JSON object with keys city and count. The city is Singapore and the count is 7.` | Parse JSON and compare the keys, values and types. |
+
 ## Sources and limits
 
-- [Basalt DeepSeek docs](https://github.com/jesdga95/basalt/blob/007731b70f02ef0e036abf8fd9b6dc5301442f4c/docs/models/deepseek41.md) and [Magnitude CLI reference](https://docs.magnitude.dev/reference) cover the relevant model paths and controls. Magnitude split-file discovery and custom drafter controls are present at the pin; that does not prove loading this exact AtomicChat quant.
+- [Basalt DeepSeek docs](https://github.com/jesdga95/basalt/blob/007731b70f02ef0e036abf8fd9b6dc5301442f4c/docs/models/deepseek41.md) and [Magnitude CLI reference](https://docs.magnitude.dev/reference) cover the relevant model paths and controls. Magnitude split-file discovery and custom drafter controls are present at the pin; the pinned source also has IQ1_M repack and dispatch test coverage. Neither establishes loadability for this exact mixed DeepSeek checkpoint on a 5090.
 - [Community report](https://lcz.me/topic/3910) reports a full IQ4_NL Engram conversion on Basalt 0.7.3, with a separate drafter path involving metadata changes. Neither its speed nor its quality claims transfer to this data set and configuration. [Basalt issue #2668](https://github.com/jesdga95/basalt/issues/2668) also reports a **different pruned** AtomicChat variant and a rejected BF16 DSpark file. Neither is this plain-decode A/B.

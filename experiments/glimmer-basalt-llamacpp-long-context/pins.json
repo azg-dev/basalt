@@ -1,0 +1,30 @@
+{
+  "basalt": {
+    "tag": "v0.10.0",
+    "commit": "a4cfc94f798402d9895a55a68fdd3fafcc6ec429",
+    "pack_revision": "cc9927ff66a17699b784c3840ca2537e61a841d3",
+    "pack_file": "Muse-Glimmer-1.5-30B-NVFP4.basalt",
+    "pack_sha256": "81e22de281e86879333edc91f5a0b1c9e0bbd98c58f9a6da013921260cab385e"
+  },
+  "llama5090": {
+    "tag": "b13522",
+    "commit": "66ec941668edabe27c88a0dfcd1c2a4825d6ceea",
+    "pack_revision": "916bf4e6737f6e99751310a7d4c569f21da516aa",
+    "pack_file": "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+    "pack_sha256": "ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91",
+    "draft_file": "dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+    "draft_sha256": "f60ab6dee1087d830cea161e8b9aa0190fe4e1dd857a78caa892aa2664f461d2"
+  },
+  "llama3090_reference": {
+    "release_tag": "v0.3.0",
+    "release_commit": "e2b2cc4c86cdd7133c02599a3aae61c997100b14",
+    "llama_commit": "e922afc6eaafefa3aafe1ef5a806643171b46841",
+    "glimmer_turbo_revision": "3e5dfe88",
+    "upstream_patch_sha256": "8c469cf8338ea196b03c36d6c8f84667d71b90280475822e84ecc6e5a961db43",
+    "longctx_patch_sha256": "c4995644b94060410a863328a4873a0e31d15a9ae2a832028320a0079354ad35",
+    "cuda_dll_sha256": "f57e4a6407dbfb0b82bf5fa9695227849319d98f7698e3debec617d6ac059a71",
+    "server_exe_sha256": "e21166dc88fefa2d74de6d24b1f70d2697b20b5bab1d4f97a41bb4682632d82a",
+    "mmproj_file": "mmproj-Muse-Glimmer-1.5-30B-INT4.gguf",
+    "mmproj_sha256": "7b7ccaf0d05732d42c6c41add16616086cffdf426c7c55b9460db82429da2827"
+  }
+}

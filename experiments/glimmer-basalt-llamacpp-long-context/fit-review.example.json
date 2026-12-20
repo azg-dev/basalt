@@ -1,0 +1,15 @@
+{
+  "receipt_sha256": "replace with lab.py review-id RECEIPT",
+  "one_gpu": false,
+  "no_offload": false,
+  "no_oom_or_paging": false,
+  "correct_revision_and_packs": false,
+  "ctx_and_draft_confirmed": false,
+  "complete_telemetry": false,
+  "min_free_vram_mib": null,
+  "gpu_uuid": "",
+  "driver": "",
+  "os_build": "",
+  "power_profile": "",
+  "evidence_ref": ""
+}

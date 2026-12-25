@@ -17,6 +17,7 @@
 #include "models/mistral5/experts.hpp"
 #include "models/mistral5/pass_plan.hpp"
 #include "models/mistral5/peer_prompt.hpp"
+#include "models/mistral5/peer_x4_policy.hpp"
 #include "models/mistral5/prompt_peer_ping.hpp"
 #include "models/mistral5/session_internal.hpp"
 
@@ -309,7 +310,10 @@ bool PromptPath::begin(cudaStream_t st, int rows, bool& windows, std::string& er
     if (!ping_direct_peers(err)) return false;
     last_peer_ping_ = std::chrono::steady_clock::now();
     // the buffers' rows: the read's, in steps of kMinChunk, at most kMaxChunk
-    if (!began_) fit_ = kMaxChunk;   // a fresh read tries the widest buffers again
+    if (!began_) {
+        // Only opt in before allocating anything. Never grow existing staged buffers to switch paths mid-read.
+        fit_ = peer_ && peer_->narrow_x4_read(rows) ? kPeerAsymMaxRows : kMaxChunk;
+    }
     const int want = std::min(fit_, (std::max(rows, 1) + kMinChunk - 1) / kMinChunk * kMinChunk);
     if (began_ && rows_ >= want) return true;
     if (began_ && !end(st, err)) return false;

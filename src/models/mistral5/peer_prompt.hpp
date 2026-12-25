@@ -5,6 +5,7 @@
 #pragma once
 
 #include "models/mistral5/prompt.hpp"
+#include "models/mistral5/peer_x4_policy.hpp"
 
 #include <cuda_runtime.h>
 
@@ -22,6 +23,8 @@ public:
     bool init(std::string& err);
     /// True when peer cards hold routed experts and peer-side prefill is enabled.
     bool eligible() const { return eligible_; }
+    /// Start a new eligible asymmetric host-staged read at the existing narrow-row limit.
+    bool narrow_x4_read(int read_rows) const;
     /// True after begin() succeeded for the current prompt read.
     bool active() const { return active_; }
     /// True when expert (l, e) is executed on a peer card instead of staged on the main card.
@@ -52,8 +55,6 @@ public:
 private:
     static constexpr int kMaxSubRows = 4096;
     static constexpr int kMinSubRows = 512;
-    static constexpr int kAsymMaxRows = 1024;
-    static constexpr int kNoP2pMaxPromptTokens = 24576;
     static constexpr size_t kPeerMargin = 128ull << 20;
 
     struct Card {
@@ -80,6 +81,8 @@ private:
     uint64_t peer_bytes(int rows, int sub_rows) const;
 
     Mistral5Model& m_;
+    PeerPrefillExperiment experiment_ = PeerPrefillExperiment::off;
+    bool narrow_x4_requested_ = false;
     int main_sms_ = 0;
     bool eligible_ = false;
     bool all_p2p_ = true;

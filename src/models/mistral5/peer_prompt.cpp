@@ -42,6 +42,15 @@ PeerPrompt::~PeerPrompt() {
 bool PeerPrompt::init(std::string& err) {
     core::ExpertTier* tier = m_.tier();
     if (!tier || tier->peers().empty() || tier->peer_homes() <= 0) return true;
+    const char* mode = std::getenv("BASALT_MISTRAL5_X4_PEER_PREFILL");
+    experiment_ = peer_prefill_experiment(mode ? mode : "");
+    if (experiment_ == PeerPrefillExperiment::off) {
+        if (mode && std::string_view(mode) != "off")
+            basalt::log::warn("basalt mistral5", "invalid BASALT_MISTRAL5_X4_PEER_PREFILL; keeping host staging");
+        return true;
+    }
+    const char* narrow = std::getenv("BASALT_MISTRAL5_X4_NARROW");
+    narrow_x4_requested_ = narrow && std::string_view(narrow) == "1";
 
     const int main_dev = m_.device();
     cudaDeviceGetAttribute(&main_sms_, cudaDevAttrMultiProcessorCount, main_dev);
@@ -140,6 +149,12 @@ void PeerPrompt::free_read_bufs() {
     last_card_ = -1;
 }
 
+bool PeerPrompt::narrow_x4_read(int read_rows) const {
+    if (!eligible_ || cards_.size() != 1) return false;
+    const Card& c = cards_.front();
+    return use_x4_prompt_width(narrow_x4_requested_, cards_.size(), c.supported, c.p2p, main_sms_, c.sm_count, read_rows);
+}
+
 bool PeerPrompt::owns(int l, int e) const {
     if (!active_) return false;
     return is_peer_host_[(size_t) l * m_.geo().n_expert + e] != 0;
@@ -147,7 +162,7 @@ bool PeerPrompt::owns(int l, int e) const {
 
 bool PeerPrompt::begin(int rows, int total_rows, cudaStream_t main_st) {
     if (!eligible_) return false;
-    const bool no_p2p_long = !all_p2p_ && total_rows > kNoP2pMaxPromptTokens;
+    const bool no_p2p_long = !all_p2p_ && total_rows > kPeerHostMaxReadRows;
     if (active_ && !no_p2p_long && rows_ >= rows) return true;
     free_read_bufs();
 
@@ -167,20 +182,20 @@ bool PeerPrompt::begin(int rows, int total_rows, cudaStream_t main_st) {
     auto card_ok = [&](size_t ci) {
         const Card& c = cards_[ci];
         if (!c.supported) return false;
-        if (c.sm_count > 0 && main_sms_ > 2 * c.sm_count && rows > kAsymMaxRows) return false;
-        if (!c.p2p && total_rows > kNoP2pMaxPromptTokens) return false;
+        if (c.sm_count > 0 && main_sms_ > 2 * c.sm_count && rows > kPeerAsymMaxRows) return false;
+        if (!c.p2p && total_rows > kPeerHostMaxReadRows) return false;
         return true;
     };
     for (const Card& c : cards_) {
         if (!c.supported) continue;
-        if (c.sm_count > 0 && main_sms_ > 2 * c.sm_count && rows > kAsymMaxRows) {
+        if (c.sm_count > 0 && main_sms_ > 2 * c.sm_count && rows > kPeerAsymMaxRows) {
             basalt::log::info("basalt mistral5",
                               "peer prompt: skipping GPU %d (%d SMs vs main %d SMs, rows=%d > %d); keeping host staging",
-                              c.device, c.sm_count, main_sms_, rows, kAsymMaxRows);
-        } else if (!c.p2p && total_rows > kNoP2pMaxPromptTokens) {
+                              c.device, c.sm_count, main_sms_, rows, kPeerAsymMaxRows);
+        } else if (!c.p2p && total_rows > kPeerHostMaxReadRows) {
             basalt::log::info("basalt mistral5",
                               "peer prompt: skipping GPU %d (no P2P, prompt %d > %d tokens); keeping host staging",
-                              c.device, total_rows, kNoP2pMaxPromptTokens);
+                              c.device, total_rows, kPeerHostMaxReadRows);
         }
     }
 
@@ -281,10 +296,7 @@ bool PeerPrompt::begin(int rows, int total_rows, cudaStream_t main_st) {
         return false;
     }
 
-    static const bool late = [] {
-        const char* s = std::getenv("BASALT_MISTRAL5_PEER_LATE_MERGE");
-        return !(s && std::atoi(s) == 0);
-    }();
+    const bool late = experiment_ == PeerPrefillExperiment::late;
     if (late) {   // optional: without it the peer's partial is merged before the mixer
         bool room = true;
         local_sum_ = (float*) core::device_take(main_bufs_, (size_t) rows * LT * sizeof(float), room);
@@ -305,8 +317,10 @@ bool PeerPrompt::begin(int rows, int total_rows, cudaStream_t main_st) {
 
     rows_ = rows;
     active_ = true;
-    basalt::log::info("basalt mistral5", "peer prompt offload active (%d/%zu peer cards, %d experts, sub_rows=%d)",
-                      active_cards, cards_.size(), total_peer_experts, min_sub);
+    basalt::log::info("basalt mistral5",
+                      "peer prompt offload active (%d/%zu peer cards, %d experts, rows=%d, read_rows=%d, sub_rows=%d, merge=%s)",
+                      active_cards, cards_.size(), total_peer_experts, rows, total_rows, min_sub,
+                      local_sum_ ? "late" : (late ? "early (no late buffer)" : "early"));
     return true;
 }
 
@@ -324,6 +338,7 @@ const int32_t* PeerPrompt::launch(int l, const void* xq_lat, const int32_t* ids,
         return ids;
     }
 
+    if (rows <= 0 || rows > rows_) throw std::runtime_error("mistral5 peer prompt: rows exceed staged buffer");
     const Geometry& g = m_.geo();
     const int NE = g.n_expert, k = g.n_used, LT = g.n_latent;
     const int main_dev = m_.device();

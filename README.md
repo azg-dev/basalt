@@ -7,6 +7,8 @@ on an NVIDIA Blackwell GPU (sm_120) on Linux and Windows x64, and on the integra
 
 <p align="center"><img src="docs/img/frontend.webp" alt="The Basalt web UI while a reply streams" width="720"></p>
 
+Personal experiment: [Mistral 5 Nano peer prefill on an asymmetric x4 link](docs/mistral5-peer-x4-experiment.md).
+
 **Help wanted:** spare Blackwell compute for testing? See [Contributing](CONTRIBUTING.md#other-ways-to-help).
 
 Questions, help or just hanging out: join the [Discord](https://discord.gg/HMakYWw9G6).

@@ -923,6 +923,17 @@ void PromptPath::experts(int l, const float* lat, const int32_t* ids, const floa
     }
 }
 
+bool PromptPath::hold(int l, const float* ex_rows, const float* rw, int rows, cudaStream_t st) {
+    return peer_ && peer_->hold_main(l, ex_rows, rw, rows, st);
+}
+
+void PromptPath::finish_held(const uint16_t* lat_up, int rows, const float* norm, float eps, float* out, cudaStream_t st) {
+    const int E = m_.geo().n_embd, LT = m_.geo().n_latent;
+    const float* x = peer_->merge_held(rows, norm, eps, st);
+    bk::f32_to_bf16_bulk(x, peer_->late_scratch(), (int64_t) rows * LT, st);
+    gemm_xb(lat_up, E, LT, peer_->late_scratch(), rows, out, E, false, st);
+}
+
 void PromptPath::combine(int l, const float* ex_rows, const float* rw, int rows, const float* norm, float eps,
                          float* latn, cudaStream_t st) {
     if (peer_) peer_->combine(l, ex_rows, rw, rows, norm, eps, latn, st);

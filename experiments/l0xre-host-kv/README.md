@@ -44,3 +44,18 @@ c++ -std=c++17 -Wall -Wextra -Wconversion -Werror -fsanitize=undefined \
 - **Jan 19:** close with landed code vs measured hardware vs blocked work. No promotion into the existing install on the strength of CPU fixtures.
 
 Use benign prompts, isolated runs, no production port/data, no wheel install and no machine changes. Record actual context and overlap; a queued request, a theoretical capacity or a startup reservation is not successful active context.
+
+## Dec 26 offline checkpoint: accounting lifetime, not a CUDA patch
+
+The v0.8.0-based experiment stays on its original fixture. The separate v0.9.0 control is `e013a79b3a598630784c716f058a0db1185e9f2e`. It already prices padded streamed QSA backing and draft-ring stores in the Qwen4 memory plan (target session roll-up for the non-split plan) and separately estimates GPU mapping costs. Its plan is not a new allocation backend, nor does it make a direct `cudaHostAlloc` reservation. In both pins, `qsa_state_init` allocates the page-rounded backing with 1,024 extra layout bytes, then obtains a mapped device pointer. The legacy counter increments after mapping but `qsa_state_release` never subtracts it. It is not live pressure. Do not use it for a cumulative admission gate. The smaller staging pins for step/positions are separate and are not in this prototype's backing scope.
+
+`host_ledger.hpp` models one shared cap across target and draft backing. It reserves before pin/mapping, distinguishes pending from published live bytes, retains charges on failed cleanup, and only releases a known ticket once. Pending also counts during current RAM/pin allowance checks: if partially reflected in those live samples, this can conservatively refuse a fit. The cap counts requested backing bytes, not total RAM/driver pin overhead. A zero-byte resident path adds nothing. This is still a standalone offline prototype; no flags, engine or CUDA sources were modified.
+
+```sh
+for test in host_budget host_ledger; do
+  c++ -std=c++17 -O1 -pthread -Wall -Wextra -Wconversion -Werror -fsanitize=undefined \
+    "experiments/l0xre-host-kv/${test}_test.cpp" -o "/tmp/basalt-${test}-test" && "/tmp/basalt-${test}-test" || exit 1
+done
+```
+
+Passed the 14 original admission cases plus the ledger lifecycle checks, 64 contention rounds (eight contenders each), and 1,000 churn cycles. CMake 3.22.1 failed before configuring the engine (requires 3.24+); no CUDA compiler or SDK header was found locally. Do not wire this prototype into runtime without a compile and failure-unwind check. For the next gate, trace ownership through first and later target slots, distinct MTP ring stores, and failed map/free cleanup before comparing parity. No device was probed and no performance, fit or improvement is claimed.

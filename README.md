@@ -17,6 +17,48 @@ Questions, help or just hanging out: join the [Discord](https://discord.gg/HMakY
   <a href="https://paypal.me/jesdga"><img src="assets/donate/paypal.svg" height="44" alt="Donate on PayPal"></a>
 </p>
 
+## This fork: 5090 + 5060 Ti notes
+
+Fork-added notes for one machine: RTX 5090 32 GB main card, RTX 5060 Ti 16 GB helper, 128 GB RAM. Everything below is about
+that box; the upstream text after this section is unchanged. The production install stays on Basalt 0.6.2 and is not affected by
+anything here, and this `main` tracks upstream at `2f0ccd71`.
+
+### Mistral 5 Nano or DeepSeek V4.1 Flash? (2026-12-28)
+
+**Stay on Mistral 5 Nano MXFP4 as the daily.** DeepSeek V4.1 Flash is not a clear upgrade on this box:
+
+- **Quality is close, not decisive.** On the OpenEvals local-LLM leaderboard chart shared on 2026-12-28 (DeepSWE and
+  Terminal-Bench 2.1) UD-IQ1_S scores 77.5 and UD-IQ2 77.7, against 75.2 to 75.9 for Nano. Those rows are about plus or minus 5
+  points, and they are llama.cpp and vLLM runs, **not Basalt**; a two-point gap is inside the run-to-run noise.
+- **Size decides it.** The 1-bit DeepSeek packs are 232 GB (UD-IQ1_S) and 250 GB (UD-IQ1_M) against Nano's 53 GB. On 128 GB of
+  RAM the DeepSeek packs put a large share of their experts on the NVMe, and worse at 262k; Nano fits.
+- **The real jump is the one that does not fit.** UD-Q2_K_XL scores 81.4 on that chart, but it is 334 GB on disk, so roughly
+  half would live on the SSD here. Decode would land in the low single digits (my estimate, from Basalt's own published 2.8 tok/s
+  at 172.8 GiB of experts on the SSD), and **no 262k measurement has been published for any DeepSeek 1214 pack**; every run in
+  Basalt's ledger caps at `max-context 61709`.
+
+### If DeepSeek is wanted for hard coding jobs
+
+- **UD-IQ1_M on Basalt.** A published community run on this exact card pair (5090 + 5060 Ti, 121 GiB RAM) reports 182.4 tok/s
+  decode, 2,116 tok/s prefill at 16k and 2,853 at 64k, engine 0.10-era, `--max-context 61709`. Third-party numbers, not re-run
+  here.
+- **1214 STQ-1.75bpw**, the pack sized for this RAM: 279.5 GiB on disk, 122.1 GiB loaded, documented target "128 to 192 GB",
+  KLD 0.1875 and 85.92% top-1 against BF16. No speed has been measured on these cards.
+
+### Measuring it, not guessing
+
+Filled-context recall test, one file, any OpenAI-compatible server:
+[`bench/filled-context-recall/recall_test.py`](https://github.com/azg-dev/inference/blob/main/bench/filled-context-recall/recall_test.py).
+It sizes a prompt to 131k or 262k, buries two random 12-character codes at 25% and 75%, and reports recall with client-side
+prefill and decode at that occupancy. It stops instead of estimating when the server reports no token usage, and marks a run
+`"cold": false` when the prompt cache was reused.
+
+### Where the numbers above come from
+
+Chart scores are the leaderboard's, from llama.cpp and vLLM runs. Pack sizes are measured file sizes from the Hugging Face repos.
+Speeds are other people's machines, labelled as such. The 262k decode and prompt figures for Q2_K_XL are estimates and say so.
+
+
 ## Requirements
 
 - Linux x86-64 with AVX2, or Windows 10 1903+ x64, with an NVIDIA Blackwell GPU (compute capability 12.0) ([platforms](docs/platforms.md)).

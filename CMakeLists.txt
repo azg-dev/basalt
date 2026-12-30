@@ -853,7 +853,7 @@ set_source_files_properties(src/kernels/cuda/native_mmvq.cu src/kernels/cuda/nat
 # library is the honest shape of the dependency graph: core knows about devices and weights, kernels know
 # about arithmetic, and this one knows the ORDER the arithmetic happens in.
 # ---- tiers: the storage and transfer tier shared by the models (VRAM slots, RAM and file source, peer card) ----
-add_library(tiers STATIC src/core/expert_source.cpp src/core/expert_cache.cpp src/core/peer_experts.cpp src/core/conversation_store.cpp src/core/conversation_memory.cpp)
+add_library(tiers STATIC src/core/expert_source.cpp src/core/expert_cache.cpp src/core/peer_experts.cpp src/core/conversation_store.cpp src/core/conversation_memory.cpp src/core/radix_cache.cpp)
 target_include_directories(tiers PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(tiers PUBLIC core kernels kernels_cpu ${_gpu_runtime_target})
 # the routed-expert tier: slots, per-layer LRU, RAM tier with CPU compute, file reads, second cards
@@ -911,6 +911,11 @@ if(BUILD_TESTING)
   add_executable(conversation_cache_test tests/core/conversation_cache_test.cpp)
   target_include_directories(conversation_cache_test PRIVATE include)
   basalt_cpu_test(NAME conversation_cache_test COMMAND conversation_cache_test)
+  # the radix prefix cache: the token trie, a split where two requests diverge, a turn rewind and LRU eviction that
+  # keeps a prefix other payloads are reached through (header plus one source, no GPU, no file)
+  add_executable(radix_cache_test tests/core/radix_cache_test.cpp src/core/radix_cache.cpp)
+  target_include_directories(radix_cache_test PRIVATE include)
+  basalt_cpu_test(NAME radix_cache_test COMMAND radix_cache_test)
   # the RAM copy's pack bound beside the adaptive swaps' free places (header-only sizing, no GPU, no file)
   add_executable(resident_pack_room_test tests/core/resident_pack_room_test.cpp)
   target_include_directories(resident_pack_room_test PRIVATE include)

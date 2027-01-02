@@ -58,7 +58,7 @@ for test in host_budget host_ledger host_ownership host_admission host_checkpoin
 done
 ```
 
-Passed the 14 original admission cases plus the ledger lifecycle checks, 64 contention rounds (eight contenders each), and 1,000 churn cycles. CMake 3.22.1 failed before configuring the engine (requires 3.24+); no CUDA compiler or SDK header was found locally. Do not wire this prototype into runtime without a compile and failure-unwind check. For the next gate, trace ownership through first and later target slots, distinct MTP ring stores, and failed map/free cleanup before comparing parity. No device was probed and no performance, fit or improvement is claimed.
+Passed the 14 original admission cases plus the ledger lifecycle checks, 64 contention rounds (eight contenders each), and 1,000 churn cycles. CMake 3.22.1 failed before configuring the engine (requires 3.24+); no CUDA compiler or SDK header was found locally. Do not wire this prototype into runtime without a compile and failure-unwind check. The ownership trace through first and later target slots, distinct MTP ring stores, and failed map/free cleanup landed at `93935acc`; the next gate is the single-GPU parity comparison itself. No device was probed and no performance, fit or improvement is claimed.
 
 ## Wiring notes for the runtime patch
 

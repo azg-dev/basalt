@@ -52,10 +52,15 @@ The v0.8.0-based experiment stays on its original fixture. The separate v0.9.0 c
 `host_ledger.hpp` models one shared cap across target and draft backing. It reserves before pin/mapping, distinguishes pending from published live bytes, retains charges on failed cleanup, and only releases a known ticket once. Pending also counts during current RAM/pin allowance checks: if partially reflected in those live samples, this can conservatively refuse a fit. The cap counts requested backing bytes, not total RAM/driver pin overhead. A zero-byte resident path adds nothing. This is still a standalone offline prototype; no flags, engine or CUDA sources were modified.
 
 ```sh
-for test in host_budget host_ledger; do
+for test in host_budget host_ledger host_ownership host_admission host_checkpoint; do
   c++ -std=c++17 -O1 -pthread -Wall -Wextra -Wconversion -Werror -fsanitize=undefined \
     "experiments/l0xre-host-kv/${test}_test.cpp" -o "/tmp/basalt-${test}-test" && "/tmp/basalt-${test}-test" || exit 1
 done
 ```
 
 Passed the 14 original admission cases plus the ledger lifecycle checks, 64 contention rounds (eight contenders each), and 1,000 churn cycles. CMake 3.22.1 failed before configuring the engine (requires 3.24+); no CUDA compiler or SDK header was found locally. Do not wire this prototype into runtime without a compile and failure-unwind check. For the next gate, trace ownership through first and later target slots, distinct MTP ring stores, and failed map/free cleanup before comparing parity. No device was probed and no performance, fit or improvement is claimed.
+
+## Wiring notes for the runtime patch
+
+- **Size bound belongs above the ledger.** A request whose size cannot be represented in the running total is refused as `arithmetic_overflow`, but a maximum-size request is admitted when it fits exactly, because zero plus the maximum does not overflow. The ledger cannot tell a nonsense size from a large one, so the bound on what a caller may ask for has to sit above it (`experiments/l0xre-host-kv/host_admission_test.cpp`).
+- **The cap is aggregate over both pools.** A draft reservation can refuse a target one and the reverse, which is the intended admission behaviour and is pinned by a test. A refusal that looks like the wrong pool's fault is the aggregate working, not a bug to fix.
